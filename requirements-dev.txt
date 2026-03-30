@@ -1,0 +1,19 @@
+# 开发依赖
+black>=23.0.0
+flake8>=6.0.0
+pytest>=7.0.0
+pytest-cov>=4.0.0
+mypy>=1.0.0
+pre-commit>=3.0.0
+
+# API和Web框架
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+pydantic>=2.0.0
+
+# 监控和日志
+prometheus-client>=0.17.0
+python-json-logger>=2.0.0
+
+# 测试
+httpx>=0.24.0

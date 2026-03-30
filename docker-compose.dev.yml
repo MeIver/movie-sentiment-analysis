@@ -1,0 +1,88 @@
+version: '3.8'
+
+# 开发环境配置
+services:
+  # Jupyter Notebook 开发环境
+  jupyter:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: sentiment-jupyter
+    ports:
+      - "8888:8888"
+    volumes:
+      - .:/app
+      - ./data:/app/data:ro
+      - jupyter-data:/root/.jupyter
+    environment:
+      - JUPYTER_ENABLE_LAB=yes
+      - JUPYTER_TOKEN=
+      - PYTHONUNBUFFERED=1
+    command: >
+      jupyter lab
+      --ip=0.0.0.0
+      --port=8888
+      --no-browser
+      --allow-root
+      --NotebookApp.token=''
+      --NotebookApp.password=''
+    networks:
+      - dev-network
+
+  # 开发模式API（热重载）
+  api-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: sentiment-api-dev
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ./data:/app/data:ro
+      - /app/__pycache__
+    environment:
+      - APP_ENV=development
+      - MODEL_PATH=/app/models
+      - LOG_LEVEL=DEBUG
+      - PYTHONUNBUFFERED=1
+    command: >
+      uvicorn inference.api:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/src
+      --reload-dir /app/inference
+    networks:
+      - dev-network
+
+  # MinIO（本地对象存储，模拟S3）
+  minio:
+    image: minio/minio:latest
+    container_name: sentiment-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin123
+    command: server /data --console-address ":9001"
+    networks:
+      - dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+volumes:
+  jupyter-data:
+    driver: local
+  minio-data:
+    driver: local
+
+networks:
+  dev-network:
+    driver: bridge

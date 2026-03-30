@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  # 训练服务
+  trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: trainer
+    container_name: sentiment-trainer
+    volumes:
+      - ./data:/app/data:ro
+      - model-volume:/app/models
+      - ./logs:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
+    command: python src/train_baseline.py
+    networks:
+      - sentiment-network
+
+  # 推理API服务
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: sentiment-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - model-volume:/app/models:ro
+      - ./logs:/app/logs
+    environment:
+      - APP_ENV=production
+      - MODEL_PATH=/app/models
+      - LOG_LEVEL=INFO
+    depends_on:
+      - trainer
+    networks:
+      - sentiment-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # 监控服务（Prometheus）
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: sentiment-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - sentiment-network
+    restart: unless-stopped
+
+  # 可视化监控（Grafana）
+  grafana:
+    image: grafana/grafana:latest
+    container_name: sentiment-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    networks:
+      - sentiment-network
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # 日志收集（可选）
+  loki:
+    image: grafana/loki:latest
+    container_name: sentiment-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - sentiment-network
+    restart: unless-stopped
+
+volumes:
+  model-volume:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+  loki-data:
+    driver: local
+
+networks:
+  sentiment-network:
+    driver: bridge
