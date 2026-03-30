@@ -1,0 +1,60 @@
+services:
+  training:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${IMAGE_NAME:-movie-sentiment-analysis}:${IMAGE_TAG:-latest}
+    container_name: sentiment-training-prod
+    volumes:
+      - training-data:/app/data:ro
+      - trained-models:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-WARNING}
+      - ENVIRONMENT=production
+    networks:
+      - sentiment-network
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  api:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${IMAGE_NAME:-movie-sentiment-api}:${IMAGE_TAG:-latest}
+    container_name: sentiment-api-prod
+    ports:
+      - "8000:8000"
+    volumes:
+      - trained-models:/app/models:ro
+    environment:
+      - MODEL_PATH=/app/models/baseline_model.joblib
+      - VECTORIZER_PATH=/app/models/tfidf_vectorizer.joblib
+      - LOG_LEVEL=${LOG_LEVEL:-WARNING}
+    networks:
+      - sentiment-network
+    restart: always
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      replicas: 2
+
+networks:
+  sentiment-network:
+    driver: bridge
+
+volumes:
+  training-data:
+    external: true
+  trained-models:

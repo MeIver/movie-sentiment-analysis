@@ -210,3 +210,18 @@ __marimo__/
 data/
 models/
 *.DS_Store
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+
+# Docker
+*.tar
+
+# IDE
+.idea/
+.vscode/
