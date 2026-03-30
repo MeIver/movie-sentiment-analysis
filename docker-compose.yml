@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  # API 服务
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+    environment:
+      - ENV=development
+      - PYTHONPATH=/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - app-network
+
+  # 开发环境 - 包含训练和Jupyter
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8888:8888"  # Jupyter
+      - "8001:8000"  # API (开发模式)
+    volumes:
+      - .:/app
+      - ./models:/app/models
+      - ./data:/app/data
+    environment:
+      - ENV=development
+      - PYTHONPATH=/app
+      - JUPYTER_TOKEN=dev123
+    command: ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--allow-root", "--NotebookApp.token=dev123"]
+    networks:
+      - app-network
+
+  # 测试环境
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    volumes:
+      - .:/app
+      - ./models:/app/models
+      - ./data:/app/data
+    environment:
+      - ENV=test
+      - PYTHONPATH=/app
+    command: ["python", "-m", "pytest", "tests/", "-v", "--cov=src", "--cov-report=term-missing"]
+    networks:
+      - app-network
+
+  # MLflow 模型追踪 (可选)
+  mlflow:
+    image: mlflow/mlflow:latest
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--backend-store-uri", "sqlite:///mlruns/mlflow.db", "--default-artifact-root", "./mlruns"]
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  models:
+  data:
+  mlruns:

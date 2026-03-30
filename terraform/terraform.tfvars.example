@@ -1,0 +1,21 @@
+# Terraform 变量示例配置文件
+# 复制此文件为 terraform.tfvars 并根据实际环境修改
+
+# AWS 区域
+aws_region = "us-east-1"
+
+# 项目名称
+project_name = "movie-sentiment"
+
+# 环境名称 (development, staging, production)
+environment = "development"
+
+# ECS 服务期望实例数
+# 生产环境建议设置为 >= 2 以实现高可用
+desired_count = 2
+
+# ECS 任务资源配置
+instance_size = {
+  cpu    = "256"   # CPU 单元 (256 = 0.25 vCPU)
+  memory = "512"   # 内存 (MB)
+}
