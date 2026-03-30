@@ -2,3 +2,11 @@
 pandas
 scikit-learn
 jupyter
+
+# API 服务依赖
+fastapi
+uvicorn
+python-multipart
+
+# 生产环境依赖
+gunicorn
